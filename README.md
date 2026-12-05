@@ -56,21 +56,28 @@ ai-skills uninstall               # remove all links, hook and cron entry
 ## Cloud instances (Claude Code on the web)
 
 Cloud containers start fresh each time, and their home directory isn't kept.
-So install at container start using the **environment's setup script**. Every
-session then gets the latest skills without needing auto-update.
+So install at container start using the **environment's setup script**. Each
+session then gets the latest skills without needing auto-update. End the script
+with `|| true`: if the setup script fails, the session won't start.
 
-1. In the cloud environment's settings, add `ericlee88/ai-common` under **Repositories**.
-   The repo is private, and a setup script can't fetch a private repo any other way.
-2. Set the environment's **setup script** to:
-   ```bash
-   if [ -d ai-common ]; then AI_SKILLS_NO_AUTOUPDATE=1 sh ai-common/install.sh --source "$PWD/ai-common"; fi
-   ```
-   The script runs from the directory that holds the cloned repos. `--source` links
-   `~/.agents/ai-common` to that clone instead of cloning again.
+**Option A: public repo (recommended; works in the Default environment, other
+cloud agents and devcontainers).** The skills hold no secrets, so this is the simplest:
 
-If ai-common is ever made public, a plain clone in the setup script works in any
-environment instead: `git clone --depth 1 https://github.com/ericlee88/ai-common ~/.agents/ai-common && sh ~/.agents/ai-common/install.sh`.
-That also covers other cloud agents and devcontainers.
+```bash
+{ git clone --quiet --depth 1 https://github.com/ericlee88/ai-common ~/.agents/ai-common \
+  && AI_SKILLS_NO_AUTOUPDATE=1 sh ~/.agents/ai-common/install.sh; } || true
+```
+
+**Option B: keep it private.** A setup script can't fetch a private repo on its own.
+Use a non-Default environment with `ericlee88/ai-common` in its **Repositories** list,
+select it when starting each session, and use:
+
+```bash
+if [ -d ai-common ]; then AI_SKILLS_NO_AUTOUPDATE=1 sh ai-common/install.sh --source "$PWD/ai-common" || true; fi
+```
+
+The script runs from the directory that holds the cloned repos. `--source` links
+`~/.agents/ai-common` to that clone instead of cloning again.
 
 ## Adding or changing a skill
 
