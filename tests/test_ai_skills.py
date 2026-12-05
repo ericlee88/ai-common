@@ -95,6 +95,15 @@ class LinkTests(Base):
         (self.home / ".agents/ai-common").symlink_to(other)
         self.assertIn("other-checkout", (self.claude("alpha") / "SKILL.md").read_text())
 
+    def test_antigravity_detected_when_installed(self):
+        (self.home / ".gemini/config").mkdir(parents=True)
+        self.run_cli("install", "--all")
+        link = self.home / ".gemini/config/skills/alpha"
+        self.assertEqual(os.readlink(link), "../../../.agents/skills/alpha")
+        self.assertTrue((link / "SKILL.md").is_file())
+        self.assertFalse((self.home / ".gemini/skills").exists())             # Gemini CLI dir absent
+        self.assertFalse((self.home / ".gemini/antigravity-cli").exists())    # CLI not installed
+
     def test_explicit_targets(self):
         self.run_cli("install", "--all", "--target", "claude", "--target", "gemini", "--target", ".foo/skills")
         self.assertTrue((self.home / ".gemini/skills/alpha/SKILL.md").is_file())

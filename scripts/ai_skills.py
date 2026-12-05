@@ -10,6 +10,7 @@ a `git pull` updates every tool at once.
                                                                Codex, Cursor, others)
     ~/.claude/skills/<name>  -> ../../.agents/skills/<name>    Claude Code
     ~/.gemini/skills/<name>  -> ../../.agents/skills/<name>    Gemini CLI
+    ~/.gemini/config/skills/<name>, ~/.gemini/antigravity-cli/skills/<name>   Antigravity
     ~/.agents/ai-common.json                     your selection + targets + last update
 
 Links are relative and computed from the *real* (symlink-resolved) parent dir,
@@ -81,10 +82,17 @@ def skills_src() -> Path:
 KNOWN_TARGETS: dict[str, str] = {
     "claude": ".claude/skills",
     "gemini": ".gemini/skills",
+    "antigravity": ".gemini/config/skills",          # Antigravity IDE (global)
+    "antigravity-cli": ".gemini/antigravity-cli/skills",
     "codex": ".codex/skills",     # opt-in: Codex already reads ~/.agents/skills
     "cursor": ".cursor/skills",   # opt-in: Cursor already reads ~/.agents/skills
 }
-DEFAULT_TARGETS = ("claude", "gemini")
+# How to tell a tool is installed (any path exists). Default: the skills dir's parent.
+# ~/.gemini alone is ambiguous: Antigravity creates it too.
+DETECT: dict[str, tuple[str, ...]] = {
+    "gemini": (".gemini/settings.json", ".gemini/skills"),
+}
+DEFAULT_TARGETS = ("claude", "gemini", "antigravity", "antigravity-cli")
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 HOOK_MARK = "ai-skills update"
@@ -124,7 +132,9 @@ def save_state(state: dict) -> None:
 def active_targets(state: dict) -> dict[str, Path]:
     names = state.get("targets")
     if names is None:  # auto: default tools that are actually installed
-        names = [t for t in DEFAULT_TARGETS if (home() / KNOWN_TARGETS[t]).parent.is_dir()]
+        names = [t for t in DEFAULT_TARGETS
+                 if any((home() / d).exists()
+                        for d in DETECT.get(t, (str(Path(KNOWN_TARGETS[t]).parent),)))]
     out = {}
     for t in names:
         rel = KNOWN_TARGETS.get(t, t)  # unknown names are treated as a path relative to ~

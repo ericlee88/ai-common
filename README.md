@@ -10,7 +10,9 @@ date automatically. Nothing gets copied into project repos.
 ~/.agents/skills/<name>  -> ../ai-common/skills/<name>    hub: the open Agent Skills path
                                                           (Codex, Cursor and others read it)
 ~/.claude/skills/<name>  -> ../../.agents/skills/<name>   Claude Code
-~/.gemini/skills/<name>  -> ../../.agents/skills/<name>   Gemini CLI (only if ~/.gemini exists)
+~/.gemini/skills/<name>  -> ../../.agents/skills/<name>   Gemini CLI (if ~/.gemini/settings.json exists)
+~/.gemini/config/skills/<name>          -> hub             Antigravity IDE (if ~/.gemini/config exists)
+~/.gemini/antigravity-cli/skills/<name> -> hub             Antigravity CLI (if installed)
 ~/.agents/ai-common.json                   your selection, targets, last update time
 ```
 
@@ -24,6 +26,8 @@ date automatically. Nothing gets copied into project repos.
   create are never changed. It warns and skips instead.
 - **`--all` includes future skills.** New skills merged into ai-common show up
   everywhere on the next update. Skills removed from ai-common are unlinked.
+- Each tool target is linked only if that tool's folder already exists. Run
+  `ai-skills install --all` again after installing a new tool, or force one with `--target`.
 - Codex and Cursor already read `~/.agents/skills`, so they aren't linked by default.
   Linking them as well would make each skill appear twice. Use `--target codex` /
   `--target cursor` only if your version doesn't read the hub.
