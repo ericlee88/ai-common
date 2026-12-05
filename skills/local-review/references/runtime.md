@@ -106,5 +106,14 @@ since the main protection, separate contexts, is gone.
 
 **Paths.** Resolve `SKILL_DIR` from where this skill was loaded. Never assume
 `~/.claude/...`, because the same skill may be loaded from `~/.agents/skills`,
-`~/.gemini/...` or elsewhere. Use `${TMPDIR:-/tmp}` (or `%TEMP%` on Windows)
-for WORKDIR. Never put it in the repo.
+`~/.gemini/...` or elsewhere. WORKDIR goes under the git directory
+(`.git/local-review/...`), falling back to `${TMPDIR:-/tmp}` (or `%TEMP%` on Windows). Never
+put it in the working tree.
+
+**Never downgrade because of file access.** If the shell can't write, write files with
+your file-writing tool instead. If you can't write files at all, keep the pipeline
+anyway: workers return their JSON in their final message, you keep the ledger as
+JSON in your own notes, and you apply the routing and verdict rules by hand. Running
+the review alone would throw away the independent finders and refuters, which are
+the whole point of this skill. Only the lack of a way to spawn workers justifies the
+in-context fallback.

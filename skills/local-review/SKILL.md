@@ -56,8 +56,10 @@ the tool, e.g. `~/.claude/skills/local-review` or `~/.agents/skills/local-review
 
 1. Resolve the diff. Default: `base=$(git merge-base HEAD origin/<default>)`
    (or the local default branch), then the diff against `base`, plus untracked files.
-2. Make a work dir **outside the repo**, e.g.
-   `${TMPDIR:-/tmp}/local-review/<repo>-<shortsha>-<timestamp>/`, and write into it:
+2. Make a work dir (WORKDIR) **inside the git directory**:
+   `$(git rev-parse --git-common-dir)/local-review/<shortsha>-<timestamp>/`. It's writable
+   whenever the repo is, and never shows up in the diff or `git status`. If you can't create it
+   there, use `${TMPDIR:-/tmp}/local-review/...`. Write into it:
    - `diff.patch`: the exact diff under review, so every worker reviews the same bytes,
      even in tools where workers can't run git;
    - `context.md`: the target, base SHA, repo root, and paths to house rules
