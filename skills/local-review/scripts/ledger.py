@@ -15,6 +15,7 @@ Commands (each prints a short summary for the planner):
     route    WORKDIR --round N [--max-judges 3] [--batch 10]   -> rN-packet-refute-*.json
     triage   WORKDIR --round N                                 -> rN-packet-owner-*.json, tradeoffs
     resolve  WORKDIR ID --status confirmed|rejected|disputed --note TEXT   (planner arbitration)
+    merge    WORKDIR DUP_ID --into KEEP_ID                     (duplicate the script missed)
     panel    WORKDIR --set a,b,c                               (change panel for next round)
     status   WORKDIR [--round N]     counts, open items, convergence signal
     summary  WORKDIR                 one line per finding (brief for later rounds)
@@ -79,11 +80,18 @@ def words(s: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9_]+", s.lower()) if len(w) > 2}
 
 
-def same_issue(a: dict, b: dict) -> bool:
-    if a["file"] != b["file"] or abs(int(a.get("line") or 0) - int(b.get("line") or 0)) > LINE_WINDOW:
+def same_issue(a: dict, b: dict, a_angle: str, b_angles: list[str]) -> bool:
+    """Same file and (nearly) same line from a *different* angle is almost always the
+    same issue; one finder reporting two items at one spot means two issues."""
+    if a["file"] != b["file"]:
         return False
+    dist = abs(int(a.get("line") or 0) - int(b.get("line") or 0))
+    if dist > LINE_WINDOW:
+        return False
+    if dist <= 1 and a_angle not in b_angles:
+        return True
     wa, wb = words(a["title"] + " " + a.get("scenario", "")), words(b["title"] + " " + b.get("scenario", ""))
-    return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= 0.35
+    return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= 0.3
 
 
 def by_id(led: dict) -> dict[str, dict]:
@@ -107,7 +115,21 @@ def cmd_init(a) -> None:
 
 def ingest_find(wd: Path, led: dict, rnd: int) -> None:
     new, merged = 0, 0
+    led.setdefault("coverage", {})
+    rounds = led.setdefault("rounds", [])
+    if not any(r["n"] == rnd for r in rounds):
+        rounds.append({"n": rnd, "panel": list(led["panel"]), "finders": []})
+    entry = next(r for r in rounds if r["n"] == rnd)
     for p in sorted(wd.glob(f"r{rnd}-find-*.json")):
+        finder = p.stem.split("-find-", 1)[1]
+        if finder not in entry["finders"]:
+            entry["finders"].append(finder)
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            doc = None
+        if isinstance(doc, dict) and doc.get("checked"):
+            led["coverage"][f"r{rnd}-{finder}"] = doc["checked"]
         for raw in read_json_list(p):
             if not raw.get("file") or not raw.get("title"):
                 continue
@@ -115,7 +137,8 @@ def ingest_find(wd: Path, led: dict, rnd: int) -> None:
             f = {"title": raw["title"].strip(), "file": raw["file"], "line": raw.get("line"),
                  "severity": sev(raw.get("severity")), "scenario": raw.get("scenario", ""),
                  "evidence": raw.get("evidence", ""), "suggested_fix": raw.get("suggested_fix", "")}
-            dup = next((g for g in led["findings"] if g["round_found"] == rnd and same_issue(g, f)), None)
+            dup = next((g for g in led["findings"] if g["round_found"] == rnd and g["status"] != "merged"
+                        and same_issue(f, g, angle, g["angles"])), None)
             if dup:
                 if angle not in dup["angles"]:
                     dup["angles"].append(angle)
@@ -290,6 +313,24 @@ def cmd_resolve(a) -> None:
     print(line(f))
 
 
+def cmd_merge(a) -> None:
+    wd = Path(a.workdir)
+    led = load(wd)
+    idx = by_id(led)
+    dup, keep = idx.get(a.id), idx.get(a.into)
+    if not dup or not keep or dup is keep:
+        sys.exit("merge needs two distinct existing finding IDs")
+    for ang in dup["angles"]:
+        if ang not in keep["angles"]:
+            keep["angles"].append(ang)
+    if SEV[dup["severity"]] > SEV[keep["severity"]]:
+        keep["severity"] = dup["severity"]
+    keep["xref"] += dup["xref"]
+    dup["status"], dup["resolution"] = "merged", a.into
+    save(wd, led)
+    print(f"{a.id} merged into {a.into}: " + line(keep))
+
+
 def cmd_panel(a) -> None:
     wd = Path(a.workdir)
     led = load(wd)
@@ -325,26 +366,29 @@ def cmd_report(a) -> None:
     fs = sorted(led["findings"], key=lambda f: -SEV[f["severity"]])
     conf = [f for f in fs if f["status"] == "confirmed"]
     disp = [f for f in fs if f["status"] == "disputed"]
-    rej = [f for f in fs if f["status"] == "rejected"]
+    rej = [f for f in fs if f["status"] == "rejected"]  # merged duplicates are listed separately
     counts = ", ".join(f"{sum(f['severity'] == s for f in conf)} {s}" for s in reversed(SEVERITIES) if any(f['severity'] == s for f in conf))
     floor = SEV[led["min_severity"]]
     verdict = ("fix first" if any(SEV[f["severity"]] >= max(floor, SEV["medium"]) for f in conf)
                else "needs discussion" if disp else "ship")
     rounds = max([f["round_found"] for f in led["findings"]] or [1])
+    panels = " · ".join(f"R{r['n']}: {', '.join(r.get('finders') or r['panel'])}" for r in led.get("rounds", []))
     out = [f"# Local review: {led['target']} (base {led['base'][:10]})", "",
            f"**Verdict:** {verdict} · {len(conf)} confirmed ({counts or 'none'}) · {len(disp)} disputed · {len(rej)} rejected/retracted",
-           f"**Rounds:** {rounds} · Panel: {', '.join(led['panel'])}", "", "## Confirmed"]
+           f"**Rounds:** {rounds} · Finders: {panels or ', '.join(led['panel'])}", "", "## Confirmed"]
     for f in conf:
         endorsed = sorted({x["by"] for x in f["xref"] if x["stance"] == "endorse"})
         out += [f"### [{f['severity']}] {f['title']} (`{f['file']}:{f.get('line', '?')}`)",
                 f"*Found by:* {', '.join(f['angles'])}" + (f"; *endorsed by:* {', '.join(endorsed)}" if endorsed else "")
-                + (f"; *upheld by owner over refutation*" if f.get("owner") and f["owner"]["decision"] in ("uphold", "amend") else ""),
+                + ({"uphold": "; *upheld by owner over refutation*", "amend": "; *amended by owner after refutation*"}
+                   .get((f.get("owner") or {}).get("decision"), "")),
                 "", f["scenario"], "", f"**Evidence:** {f['evidence']}", f"**Fix:** {f['suggested_fix']}", ""]
     if not conf:
         out += ["None.", ""]
     out += ["## Trade-offs"]
+    live = {f["id"] for f in fs if f["status"] not in ("rejected", "merged")}
     out += [f"- **{t['finding']}** vs {t.get('with') or t['by']}: {t['note']} **Recommendation:** _planner to fill_"
-            for t in led.get("tradeoffs", [])] or ["None."]
+            for t in led.get("tradeoffs", []) if t["finding"] in live] or ["None."]
     out += ["", "## Disputed (needs your call)"]
     out += [f"- **{f['title']}** (`{f['file']}:{f.get('line', '?')}`): {f.get('resolution') or ''}" for f in disp] or ["None."]
     out += ["", "## Rejected / retracted", f"<details><summary>{len(rej)} findings considered and dropped</summary>", ""]
@@ -353,8 +397,15 @@ def cmd_report(a) -> None:
                else "; ".join(f"refuted by {x['by']}: {x['note']}" for x in f["xref"] if x["stance"] == "refute")
                or f.get("resolution", ""))
         out.append(f"- {f['title']} (`{f['file']}:{f.get('line', '?')}`): {why}")
+    merged = [f for f in fs if f["status"] == "merged"]
+    if merged:
+        out += ["", "Merged duplicates: " + ", ".join(f"{f['id']} -> {f['resolution']}" for f in merged)]
     out += ["", "</details>", "", "## Coverage"]
+    for k, v in led.get("coverage", {}).items():
+        out.append(f"- {k} checked: {'; '.join(v) if isinstance(v, list) else v}")
     for f in fs:
+        if f["status"] == "merged":
+            continue
         out.append(f"- {f['id']}: judged by {', '.join(f['judges']) or '-'}" + (f"; owner: {f['owner']['decision']}" if f.get("owner") else ""))
     text = "\n".join(out) + "\n"
     dest = Path(a.out) if a.out else wd / "report.md"
@@ -376,6 +427,7 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("resolve"); p.add_argument("workdir"); p.add_argument("id")
     p.add_argument("--status", choices=["confirmed", "rejected", "disputed"], required=True)
     p.add_argument("--note", required=True); p.add_argument("--severity")
+    p = sub.add_parser("merge"); p.add_argument("workdir"); p.add_argument("id"); p.add_argument("--into", required=True)
     p = sub.add_parser("panel"); p.add_argument("workdir"); p.add_argument("--set", required=True)
     p = sub.add_parser("status"); p.add_argument("workdir"); p.add_argument("--round", type=int)
     p = sub.add_parser("summary"); p.add_argument("workdir")

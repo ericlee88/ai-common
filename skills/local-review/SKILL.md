@@ -41,7 +41,9 @@ support, file access, missing Python).
 - **target**: nothing (default) = uncommitted changes, including untracked files, plus
   the commits on this branch since it left the default branch. Otherwise a commit range
   (`A..B`), a branch, a PR number, or paths.
-- `--quick`: one round, at most 4 angles, at most 2 judges per finding.
+- `--quick`: one round, at most 4 angles, at most 2 judges per finding. **This is the default
+  for small diffs** (under ~80 changed lines) unless the user passes `--rounds` or asks for a
+  thorough review: on a small diff the full machinery costs more than it finds.
 - `--rounds`: maximum number of rounds. Default 3.
 - `--min-severity`: the threshold for full refutation and for convergence. Default `medium`.
 - `--budget`: shifts the model tiers (`references/runtime.md`). Default `normal`.
@@ -91,7 +93,10 @@ about 1500 changed lines, give each angle several finders split by area
 (`r<N>-find-<angle>-<area>.json`).
 
 Then run `L ingest WORKDIR --round N --phase find`, which assigns IDs and merges
-duplicates across angles, and `L route WORKDIR --round N`.
+duplicates across angles. Skim `L summary WORKDIR`. If two findings are the same
+issue and the script missed it, run `L merge WORKDIR F9 --into F4` (never
+`resolve --status rejected`, which would list a real bug as rejected). Then run
+`L route WORKDIR --round N`.
 
 Routing sends each finding of at least `--min-severity` to up to 3 judges from
 other angles:

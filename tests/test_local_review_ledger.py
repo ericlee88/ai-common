@@ -125,6 +125,50 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(self.led()["findings"][-1]["id"], "F5")
         self.assertIn("F5 [pending/high]", self.run_cmd("summary"))
 
+    def test_same_line_different_angle_merges_even_with_different_wording(self):
+        # regression from eval iteration 1: same off-by-one, worded differently
+        self.write("r1-find-correctness-reliability.json",
+                   [self.f("page() is off by one: page=1 skips the first page", file="store.py", line=39)])
+        self.write("r1-find-bug-hunter.json",
+                   [self.f("page() uses 0-based start despite 1-based contract", file="store.py", line=39)])
+        self.assertIn("1 new findings, 1 duplicates merged", self.run_cmd("ingest", "--round", "1", "--phase", "find"))
+
+    def test_same_angle_two_issues_on_one_line_stay_separate(self):
+        self.write("r1-find-bug-hunter.json", [self.f("negative qty adds stock", file="s.py", line=20),
+                                               self.f("unknown sku creates phantom entry", file="s.py", line=20)])
+        self.assertIn("2 new findings", self.run_cmd("ingest", "--round", "1", "--phase", "find"))
+
+    def test_merge_command_and_report_sections(self):
+        self.write("r1-find-concurrency.json", {"checked": ["locks in store.py", "pool usage"],
+                                                "findings": [self.f("race A", line=10)]})
+        self.write("r1-find-tests.json", [self.f("missing tests for reserve", file="z.py", line=1)])
+        self.write("r1-find-bug-hunter.json", [self.f("lost update on total", file="a.py", line=60)])
+        self.run_cmd("ingest", "--round", "1", "--phase", "find")
+        ids = {f["title"]: f["id"] for f in self.led()["findings"]}
+        race, lost = ids["race A"], ids["lost update on total"]
+        self.run_cmd("merge", lost, "--into", race)
+        by = {f["id"]: f for f in self.led()["findings"]}
+        self.assertEqual(by[lost]["status"], "merged")
+        self.assertIn("bug-hunter", by[race]["angles"])
+        self.write("r1-owner-concurrency.json", [{"id": race, "decision": "amend", "reason": "x", "amended": {}}])
+        self.run_cmd("ingest", "--round", "1", "--phase", "owner")
+        self.run_cmd("report")
+        r = (self.wd / "report.md").read_text()
+        self.assertIn("amended by owner", r)
+        self.assertIn(f"Merged duplicates: {lost} -> {race}", r)
+        self.assertIn("r1-concurrency checked: locks in store.py; pool usage", r)
+        self.assertNotIn(f"- {lost}: judged by", r)
+
+    def test_report_lists_each_rounds_finders(self):
+        self.seed()
+        self.run_cmd("panel", "--set", "bug-hunter,correctness-reliability")
+        self.write("r2-find-bug-hunter.json", [self.f("sibling", file="q.py")])
+        self.run_cmd("ingest", "--round", "2", "--phase", "find")
+        self.run_cmd("report")
+        r = (self.wd / "report.md").read_text()
+        self.assertIn("R1: bug-hunter, concurrency, style", r)
+        self.assertIn("R2: bug-hunter", r)
+
     def test_bad_json_is_skipped(self):
         (self.wd / "r1-find-tests.json").write_text("{not json")
         self.assertIn("not valid JSON", self.run_cmd("ingest", "--round", "1", "--phase", "find"))

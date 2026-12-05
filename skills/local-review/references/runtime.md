@@ -39,6 +39,13 @@ If the user names models (e.g. `--models deep=X,standard=Y,fast=Z`), those win.
 
 Check what you can do, then pick the matching mode.
 
+**What counts as a worker.** Workers are subagents *inside this session*, started with
+the tool's agent or task mechanism. Don't use mechanisms that start separate
+sessions, cloud jobs or background CLI processes as workers: they have different
+cost, permissions and lifetimes, and the user didn't ask for them. If those are all
+you have, treat it as "no subagents". The same applies if you are yourself a
+subagent with no spawn tool.
+
 | Capability | Mode |
 |---|---|
 | Parallel subagents | As written: spawn each phase's workers in a single turn |

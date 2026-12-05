@@ -6,7 +6,16 @@ don't inline code, which keeps every prompt small. Each worker replies with
 
 ## File formats
 
-**Finder** → `r<N>-find-<angle>[-<area>].json`, a JSON array:
+**Finder** → `r<N>-find-<angle>[-<area>].json`: an object with what was checked and the findings
+(a bare array of findings is also accepted). `checked` goes into the report's coverage section,
+which matters most when `findings` is empty:
+
+```json
+{"checked": ["every access to _items and reserved_total", "pool usage in server.py"],
+ "findings": [ ...finding objects as below... ]}
+```
+
+A finding:
 
 ```json
 [{"angle": "concurrency",
@@ -63,7 +72,7 @@ Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 > scenario and `file:line` evidence. Reviewers from other angles will try to
 > refute your findings, so favour recall over caution. Stay in your lane:
 > issues outside your angle belong to other finders. Don't modify the repo.
-> Write a JSON array to `{WORKDIR}/r{N}-find-{angle}.json` in the finder format
+> Write `{"checked": [...], "findings": [...]}` to `{WORKDIR}/r{N}-find-{angle}.json` in the finder format
 > (`{SKILL_DIR}/references/protocol.md`), then reply with one line: the count, and
 > the main things you checked.
 
@@ -77,8 +86,9 @@ Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 > the invariant, the caller that never passes that input, the test that covers
 > it, the guide that allows it. `endorse`: it holds; add evidence, and raise the
 > severity if you can show it's worse. `conflict`: its suggested fix would cause
-> a problem from your angle; state the trade-off. `abstain`: you can't judge it
-> from your angle; don't guess.
+> a problem from your angle; state the trade-off. `abstain`: you can't verify it either way; don't guess. Your angle is
+> the lens you start from, not a limit: if you can verify a finding outside
+> your angle (for example a plain logic bug), refute or endorse it with a citation.
 > Be honest in both directions. A wrong refutation hides a real bug, and a wrong
 > endorsement wastes the user's time. A stance with no `file:line` or guide
 > citation counts as abstain. Don't modify the repo. Write
