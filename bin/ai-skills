@@ -1,0 +1,4 @@
+#!/bin/sh
+# Thin wrapper so `ai-skills` works from any cwd and through symlinks (e.g. ~/.local/bin/ai-skills).
+self=$(readlink -f "$0" 2>/dev/null || python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$0")
+exec python3 -I "$(dirname "$self")/../scripts/ai_skills.py" "$@"

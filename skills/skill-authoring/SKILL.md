@@ -1,24 +1,25 @@
 ---
 name: skill-authoring
-description: Write, update, and upstream a shared agent skill in the ai-common repo. Use when creating a new reusable skill, editing a vendored skill under .agents/skills/ that carries an ai-common lock entry, or when `skills_sync.py check` reports EDITED or STALE skills.
+description: Write, update, and publish a shared agent skill in the ai-common repo. Use when creating a new reusable skill, when changing a skill that lives under ~/.agents/skills (installed by ai-skills), or when `ai-skills status` reports an INVALID or BROKEN skill.
 ---
 
 # Authoring shared skills (ai-common)
 
-Shared skills live **only** in `ai-common/skills/<name>/`. Consumer repos hold
-vendored copies under `.agents/skills/<name>/` that are tracked in
-`.agents/skills/ai-common.lock.json`. Never fix a shared skill in a consumer
-repo alone: the next `sync` refuses to overwrite it, and every other repo
-keeps the bug.
+Shared skills live only in `ai-common/skills/<name>/`. Users install them with
+`ai-skills`, which links `~/.agents/skills/<name>` (and `~/.claude/skills/<name>`,
+`~/.gemini/skills/<name>`) to their ai-common checkout. Every installed copy
+is that checkout, so an edit under `~/.agents/skills/<name>` is an edit to the
+checkout. Commit it there and open a PR rather than leaving it uncommitted:
+otherwise the next `git pull --ff-only` may fail and other users never get the change.
 
 ## Create a skill
 
-1. `mkdir skills/<name>` — kebab-case, max 64 chars, must match `name:` below.
+1. `mkdir skills/<name>`: kebab-case, at most 64 chars, and must match `name:` below.
 2. Write `skills/<name>/SKILL.md`:
    ```markdown
    ---
    name: <name>
-   description: <what it does + when to use it; <=1024 chars; this is the trigger>
+   description: <what it does + when to use it; <=1024 chars; this is what triggers it>
    ---
 
    # <Title>
@@ -26,16 +27,12 @@ keeps the bug.
    ```
 3. Optional: `scripts/` (executable helpers, stdlib-only), `references/`, `assets/`.
    No symlinks inside a skill.
-4. `python3 scripts/skills_sync.py validate` and `python3 -m unittest discover -s tests`.
-
-## Upstream an edit made in a consumer repo
-
-1. `python3 <ai-common>/scripts/skills_sync.py check <repo>` → shows `EDITED <name>`.
-2. Copy the changed files into `ai-common/skills/<name>/`, commit, push, merge.
-3. Back in the consumer: `skills_sync.py sync <repo>` (now matches; lock updated).
+4. Run `python3 scripts/ai_skills.py validate` and `python3 -m unittest discover -s tests`.
+5. Open a PR. Once it's merged, users who installed with `--all` get the skill on their next update.
 
 ## Keep skills portable
 
-- Stdlib-only scripts; no repo-specific paths or secrets.
-- Repo-specific knowledge belongs in that repo (e.g. its own `.agents/skills/`
-  or `ctx` facts), not in ai-common.
+- Work in Claude Code, Codex, Gemini CLI and Cursor: plain Markdown with relative
+  paths to bundled files, no tool-specific syntax unless guarded.
+- Stdlib-only scripts; no machine-specific paths or secrets.
+- Repo-specific knowledge belongs in that repo, not in ai-common.

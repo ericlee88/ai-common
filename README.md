@@ -1,58 +1,80 @@
 # ai-common
 
-One home for agent skills shared across repos and harnesses. Skills are
-written once here and **vendored** into each consumer repo, with a lock file
-that records where each copy came from. That way every repo still works
-offline and in fresh cloud VMs, and drift is easy to spot.
+Shared agent skills, installed **once per user environment** and kept up to
+date automatically. Nothing gets copied into project repos.
 
-## Layout
+## How it works
 
 ```
-skills/<name>/SKILL.md        canonical shared skills (+ optional scripts/, references/, assets/)
-scripts/skills_sync.py        list / validate / install / sync / check / remove (stdlib only, Python 3.11+)
-tests/                        unittest suite for the sync tool
+~/.agents/ai-common/                       one git checkout (the source of truth)
+~/.agents/skills/<name>  -> ../ai-common/skills/<name>    hub: the open Agent Skills path
+                                                          (Codex, Cursor and others read it)
+~/.claude/skills/<name>  -> ../../.agents/skills/<name>   Claude Code
+~/.gemini/skills/<name>  -> ../../.agents/skills/<name>   Gemini CLI (only if ~/.gemini exists)
+~/.agents/ai-common.json                   your selection, targets, last update time
 ```
 
-What a consumer repo ends up with:
+- **Every tool reads the same files.** Each tool's skills folder links to the hub,
+  and the hub links into the checkout. A `git pull` updates every tool at once;
+  only adding or removing a skill changes links.
+- **Links are relative and built from real paths.** They keep working if `~/.claude`
+  is itself a dotfiles symlink, or if the checkout lives outside `$HOME`
+  (as in cloud sessions).
+- **It leaves your own skills alone.** Real directories and symlinks it did not
+  create are never changed. It warns and skips instead.
+- **`--all` includes future skills.** New skills merged into ai-common show up
+  everywhere on the next update. Skills removed from ai-common are unlinked.
+- Codex and Cursor already read `~/.agents/skills`, so they aren't linked by default.
+  Linking them as well would make each skill appear twice. Use `--target codex` /
+  `--target cursor` only if your version doesn't read the hub.
 
-```
-.agents/skills/<name>/                vendored copy (commit it)
-.agents/skills/ai-common.lock.json    source URL, commit, and content hash for each skill
-.claude/skills/<name> -> ../../.agents/skills/<name>   relative symlink for Claude Code
-```
-
-This follows the `.agents/skills` + relative-symlink convention used in
-`agent-context`, so repo-owned skills (for example `agent-context`) sit next to
-shared ones. The tool never overwrites a skill it did not install.
-
-## Usage
+## Install (laptop / workstation)
 
 ```bash
-git clone https://github.com/ericlee88/ai-common ~/ai-common
-S=~/ai-common/scripts/skills_sync.py
-
-python3 $S list                         # what's hosted here
-python3 $S install path/to/repo         # vendor all skills (or: -s name -s name)
-python3 $S install --user               # user-level: ~/.agents/skills + ~/.claude/skills
-python3 $S sync path/to/repo            # pull newer versions of the skills that are installed
-python3 $S check path/to/repo           # exits 1 on MISSING / EDITED / STALE / ORPHANED / UNLINKED
-python3 $S remove path/to/repo -s name
+git clone https://github.com/ericlee88/ai-common ~/.agents/ai-common
+sh ~/.agents/ai-common/install.sh            # all skills + auto-update
+# or pick some:  sh ~/.agents/ai-common/install.sh -s skill-authoring -s other-skill
 ```
 
-`sync` refuses to overwrite a vendored skill that has local edits. Upstream the
-edit here first, or pass `--force` to throw it away.
+`install.sh` also adds `~/.local/bin/ai-skills` and turns on auto-update:
 
-### Checking for drift in a consumer's CI (optional)
+- **Claude Code SessionStart hook** (`~/.claude/settings.json`): runs `ai-skills update`
+  in the background, at most once an hour. It never slows down or blocks a session, and
+  if you're offline it keeps the current skills.
+- **Hourly cron job** (where `crontab` exists) for the other tools.
 
-```yaml
-- uses: actions/checkout@v4
-  with: { repository: ericlee88/ai-common, path: .ai-common, token: ${{ secrets.AI_COMMON_TOKEN }} }
-- run: python3 .ai-common/scripts/skills_sync.py check .
+```bash
+ai-skills list                    # skills hosted in ai-common
+ai-skills status                  # selection, targets, link health
+ai-skills add -s NAME / remove -s NAME
+ai-skills install --all --target claude --target gemini
+ai-skills update                  # pull now
+ai-skills autoupdate on|off
+ai-skills uninstall               # remove all links, hook and cron entry
 ```
+
+## Cloud instances (Claude Code on the web)
+
+Cloud containers start fresh each time, and their home directory isn't kept.
+So install at container start using the **environment's setup script**. Every
+session then gets the latest skills without needing auto-update.
+
+1. In the cloud environment's settings, add `ericlee88/ai-common` under **Repositories**.
+   The repo is private, and a setup script can't fetch a private repo any other way.
+2. Set the environment's **setup script** to:
+   ```bash
+   if [ -d ai-common ]; then AI_SKILLS_NO_AUTOUPDATE=1 sh ai-common/install.sh --source "$PWD/ai-common"; fi
+   ```
+   The script runs from the directory that holds the cloned repos. `--source` links
+   `~/.agents/ai-common` to that clone instead of cloning again.
+
+If ai-common is ever made public, a plain clone in the setup script works in any
+environment instead: `git clone --depth 1 https://github.com/ericlee88/ai-common ~/.agents/ai-common && sh ~/.agents/ai-common/install.sh`.
+That also covers other cloud agents and devcontainers.
 
 ## Adding or changing a skill
 
-See [`skills/skill-authoring/SKILL.md`](skills/skill-authoring/SKILL.md). In short:
-the directory name must equal the frontmatter `name`, a `description` is required,
-no symlinks, and `python3 scripts/skills_sync.py validate` plus the tests must pass
-(CI runs both).
+See [`skills/skill-authoring/SKILL.md`](skills/skill-authoring/SKILL.md). Rules: the
+directory name must equal the frontmatter `name`, a `description` is required,
+and no symlinks inside a skill. CI runs `python3 scripts/ai_skills.py validate`
+and the tests.
