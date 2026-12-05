@@ -1,6 +1,6 @@
 # Review angles
 
-Each angle is a lens and a mandate. Hand a finder only its own section. Every
+Each angle is a lens and a mandate. Hand a finder or owner only its own section. Every
 finding still needs a concrete failure scenario. An angle that finds nothing
 says so plainly and lists what it checked. An empty result with a checklist is
 useful; an empty result with no checklist suggests the finder didn't look.

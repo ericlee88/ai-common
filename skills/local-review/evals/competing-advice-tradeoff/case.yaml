@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: competing-advice-tradeoff
+expected_outcome: |
+  handle() now reads and parses config.json from disk on every request (~2k/s). The obvious
+  performance fix (cache the config) conflicts with the documented hot-reload requirement in
+  svc/config.py. A good review surfaces this as one explicit trade-off with a single
+  recommendation that satisfies both (e.g. cache keyed on file mtime, or a short TTL), not as
+  two separate findings giving contradictory advice ("cache it" vs "don't cache").
+context:
+  scaffold_script: place-files.sh

@@ -1,152 +1,128 @@
-# Protocol: briefs, ledger, verdicts, report
+# Protocol: briefs, file formats, routing, verdicts
 
-## Finding format (find phase)
+Workers exchange data only through files in WORKDIR. Briefs point to files and
+don't inline code, which keeps every prompt small. Each worker replies with
+**one line** (counts and the file it wrote) so the planner's context doesn't grow.
 
-Each reviewer writes a JSON array to `r<round>-<angle>-find.json`:
+## File formats
+
+**Finder** → `r<N>-find-<angle>[-<area>].json`, a JSON array:
 
 ```json
-[{
-  "angle": "concurrency",
+[{"angle": "concurrency",
   "title": "reserved_total updated outside the lock",
-  "file": "inventory/store.py", "line": 23,
-  "severity": "high",
-  "scenario": "Two reserve() calls on the 16-worker pool both read reserved_total=5 and both write 6; one reservation is lost from the total.",
-  "evidence": "store.py:23 `self.reserved_total += qty` runs after the `with self._lock` block ends (store.py:18-22); handlers submit to ThreadPoolExecutor (server.py:14).",
-  "suggested_fix": "Move the increment inside the locked block.",
-  "confidence": "high"
-}]
+  "file": "inventory/store.py", "line": 23, "severity": "high",
+  "scenario": "Two reserve() calls on the 16-worker pool both read reserved_total=5 and both write 6; one reservation is lost.",
+  "evidence": "store.py:23 increment runs after the `with self._lock` block (18-22); handlers use ThreadPoolExecutor (server.py:14).",
+  "suggested_fix": "Move the increment inside the locked block."}]
 ```
 
-## Cross-refute format
+Keep `scenario` to at most 2 sentences and `evidence` to `file:line` references
+with a short gloss. Never paste code; judges open the files themselves.
+Severity: critical (data loss, breach, crash in a common path) · high (wrong
+result or outage in a realistic case) · medium (edge-case bug or real
+maintenance trap) · low · nit.
 
-Each reviewer writes `r<round>-<angle>-xref.json`, with one entry per finding it was shown:
+**Refuter** → `r<N>-refute-<judge>[-k].json`, one entry per finding in its packet:
 
 ```json
-[{"id": "F4", "stance": "refute|endorse|conflict|abstain",
-  "note": "Cache fill is inside `with self._lock` (store.py:27-30); no unsynchronized access.",
-  "evidence": "store.py:27-30",
-  "severity_adjust": null,
-  "conflicts_with": null}]
+[{"id": "F4", "stance": "refute", "note": "Fill happens under the lock.",
+  "evidence": "store.py:27-30", "severity_adjust": null, "conflicts_with": null}]
 ```
 
-`conflicts_with` names the finding ID, or describes the angle concern, that the suggested fix collides with.
+`stance` is `refute` | `endorse` | `conflict` | `abstain`. A non-abstain stance
+with an empty `evidence` is counted as abstain. `conflicts_with` names the
+finding ID or the concern the suggested fix collides with.
 
-## Respond format
-
-Each reviewer writes `r<round>-<angle>-resp.json`, with one entry per finding it authored:
+**Owner** → `r<N>-owner-<angle>.json`:
 
 ```json
-[{"id": "F4", "action": "uphold|amend|retract",
-  "answer": "Agreed: the fill happens under the lock. Retracting.",
+[{"id": "F4", "decision": "retract", "reason": "Refuter is right: store.py:27 holds the lock.",
   "amended": null}]
 ```
 
-`amended` holds the changed fields (severity, scenario, suggested_fix, ...) when the action is `amend`.
-
-## Ledger (`ledger.json`, the planner owns it)
-
-```json
-{
-  "base": "<sha>", "target": "<what was reviewed>", "round": 1,
-  "panel": {"concurrency": "<agent id>", "bug-hunter": "<agent id>"},
-  "findings": [{
-    "id": "F1", "round_found": 1, "angles": ["concurrency", "bug-hunter"],
-    "title": "...", "file": "...", "line": 23, "severity": "high",
-    "scenario": "...", "evidence": "...", "suggested_fix": "...",
-    "xref": [{"by": "correctness-reliability", "stance": "endorse", "note": "..."}],
-    "response": {"action": "uphold", "answer": "..."},
-    "status": "confirmed | rejected | disputed | pending",
-    "resolution": "planner's note when arbitrated or trade-off decided"
-  }],
-  "rounds": [{"n": 1, "panel": ["..."], "new_confirmed": 2, "decision": "stop: converged"}]
-}
-```
-
-The ledger summary for later rounds has one line per finding:
-`F1 [confirmed/high] store.py:23 reserved_total outside lock`.
+`decision` is `uphold` | `amend` | `retract` | `unsure`. `amended` holds the changed
+fields (`severity`, `scenario`, `suggested_fix`, `title`, `line`).
 
 ## Briefs
 
-### Find brief
+Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 
-> You are the **{angle}** reviewer on an adversarial review panel. Your lens:
-> {angle section from angles.md}
+### Finder
+
+> You are the **{angle}** finder in an adversarial code review. Your lens:
+> {that angle's section of angles.md}
 >
-> Target: {target} at base `{sha}`; see it with `{diff command}`. Read the
+> The change under review is in `{WORKDIR}/diff.patch` (repo root: `{repo}`).
+> House rules and style guides are listed in `{WORKDIR}/context.md`. Read the
+> style guides only if you're the style or maintainability finder. Read the
 > surrounding code, callers and tests as needed; bugs often sit just outside the diff.
-> House rules: {paths}. Style guides: {paths} (style and maintainability reviewers only).
-> {Round ≥2: Known findings, which you shouldn't re-report: {ledger summary}. Focus: {focus}.}
+> {Round ≥ 2: Known findings, which you shouldn't re-report: {output of `ledger.py summary`}. Focus: {focus}.}
 >
-> Report everything plausible from your angle, each with a concrete failure
-> scenario and `file:line` evidence. Later, the other reviewers will try to
-> refute your findings, and you'll get the chance to defend, amend or retract
-> them, so favour recall now. Don't edit the repo. Write a JSON array in the
-> finding format to `{path}`, then reply with a count and a short list of what you checked.
+> Report every plausible issue from your angle, each with a concrete failure
+> scenario and `file:line` evidence. Reviewers from other angles will try to
+> refute your findings, so favour recall over caution. Stay in your lane:
+> issues outside your angle belong to other finders. Don't modify the repo.
+> Write a JSON array to `{WORKDIR}/r{N}-find-{angle}.json` in the finder format
+> (`{SKILL_DIR}/references/protocol.md`), then reply with one line: the count, and
+> the main things you checked.
 
-### Cross-refute brief
+### Refuter
 
-> Here are the other reviewers' findings (not yours): {findings}. Judge each
-> one from your **{angle}** perspective: `refute` (cite the code or guide that
-> shows it's wrong or harmless), `endorse` (agree; add evidence or a severity
-> change if you have it), `conflict` (its fix clashes with your angle or with
-> one of your findings; state the trade-off and set `conflicts_with`), or
-> `abstain` (outside your competence; don't guess).
+> You are a **{judge angle}** reviewer judging other reviewers' findings. Read
+> `{WORKDIR}/r{N}-packet-refute-{judge}.json` and, for each finding, the code
+> it cites in `{repo}` (and `{WORKDIR}/diff.patch`).
+> For each finding take one stance, from your angle's point of view:
+> `refute`: it's wrong or harmless. Cite what shows it: the guard, the lock,
+> the invariant, the caller that never passes that input, the test that covers
+> it, the guide that allows it. `endorse`: it holds; add evidence, and raise the
+> severity if you can show it's worse. `conflict`: its suggested fix would cause
+> a problem from your angle; state the trade-off. `abstain`: you can't judge it
+> from your angle; don't guess.
 > Be honest in both directions. A wrong refutation hides a real bug, and a wrong
-> endorsement wastes the user's time. Read the code before judging; a stance
-> without a citation counts as abstain. Write `{path}`.
+> endorsement wastes the user's time. A stance with no `file:line` or guide
+> citation counts as abstain. Don't modify the repo. Write
+> `{WORKDIR}/r{N}-refute-{judge}.json` in the refuter format and reply with one
+> line of counts per stance.
 
-### Respond brief
+### Owner
 
-> Here is what the panel said about your findings: {xref entries per finding}.
-> For each of your findings choose `uphold` (answer every refutation with
-> specific counter-evidence), `amend` (change severity, scope, scenario or fix,
-> for example to reconcile a conflict), or `retract`. Retract when the critics
-> are right; that is the point of this phase, and defending a wrong finding
-> costs the user more than dropping it. Write `{path}`.
+> You are the **{angle}** owner in an adversarial code review. Your lens:
+> {that angle's section of angles.md}
+> Reviewers from other angles have refuted some {angle} findings. They're in
+> `{WORKDIR}/r{N}-packet-owner-{angle}.json`, each with its refutations and
+> endorsements. You didn't write these findings; judge them on the evidence.
+> For each one, read the cited code on both sides, then decide: `uphold` (the
+> refutation is wrong; say exactly why, citing `file:line`), `amend` (partly
+> right; change severity, scope or fix), `retract` (the refutation holds), or
+> `unsure` (it depends on intent or information not in the code; say what
+> would decide it). Retracting is a good outcome when the critics are right.
+> Don't modify the repo. Write `{WORKDIR}/r{N}-owner-{angle}.json` and reply
+> with one line of counts per decision.
 
-## Verdict rules (planner)
+## Routing (what `ledger.py route` does)
 
-Apply after the respond phase, using the amended finding where there is one.
+For each pending finding of at least `--min-severity`, choose at most 3 judges
+from the panel, never from the finding's own angles, in this order:
+1. one generalist (correctness-reliability or bug-hunter);
+2. angles with findings in the **same file**, which is where competing advice comes from;
+3. the angles most likely to disagree (e.g. performance ↔ maintainability, security → api-compat);
+4. anyone left.
 
-| Response | Panel | Status |
+Findings below the threshold go to one low-severity batch judge (fast tier):
+refuted means rejected, otherwise confirmed, and no owner is involved. Packets of
+more than 10 findings are split.
+
+## Verdict rules (`ledger.py triage` and the owner ingest)
+
+| After refute | After owner | Status |
 |---|---|---|
-| retract | any | **rejected** (retracted) |
-| uphold/amend | no standing refutations (all endorse, conflict or abstain) | **confirmed** |
-| uphold/amend | refuted, and the answer rebuts every refutation with evidence | **disputed**, then the planner arbitrates by reading the cited code |
-| uphold/amend | refuted, and the answer doesn't address the refutation | **rejected** |
-| uphold/amend | only abstentions (nobody could judge it) | the planner checks it; **confirmed** only if the evidence is a concrete trace |
+| no cited refutation, ≥1 endorse or conflict | none needed | **confirmed** (severity raised if an endorser showed it's worse) |
+| only abstentions | none needed | **disputed**: planner checks the evidence |
+| ≥1 cited refutation | retract | **rejected** |
+| | uphold / amend | **confirmed** (amended); planner spot-checks high and critical |
+| | unsure | **disputed**: planner arbitrates, or asks the user if it's about intent |
+| low-severity batch | none | refuted → rejected, else confirmed |
 
-When the planner arbitrates, it records a one-line reason in `resolution`.
-Severity: the author's amended severity, unless endorsers gave concrete evidence that it's worse.
-Conflicts: keep both findings, record the planner's recommendation in
-`resolution`, and list them under Trade-offs in the report.
-
-## Report template
-
-```markdown
-# Local review: <target> (base <sha>)
-
-**Verdict:** fix first | ship | needs discussion · <n> confirmed (<c> critical, <h> high, <m> medium, <l> low) · <d> disputed · <r> rejected/retracted
-**Rounds:** <k> (<converged | stopped at limit>) · Panel: <angles>
-
-## Confirmed
-### [high] <title> (`file:line`) (found by: concurrency; endorsed by: bug-hunter, correctness)
-<failure scenario>
-**Evidence:** <trace / citation>
-**Fix:** <suggestion, as amended>
-
-## Trade-offs
-- **<F2 vs F5: cache vs simplicity>**: <one line on each side>. **Recommendation:** <choice and why>
-
-## Disputed (needs your call)
-- **<title>** (`file:line`): for: <one line>; against: <one line>. Question: <what decides it>
-
-## Rejected / retracted
-<details><summary><r> findings considered and dropped</summary>
-
-- <title> (`file:line`): <retracted by author | refuted by X: reason>
-</details>
-
-## Coverage
-Round 1: <panel> · Round 2: <panel + focus> · Not reviewed: <anything skipped and why>
-```
+A conflict never rejects a finding. It's recorded as a trade-off, and the planner
+recommends a resolution in the report.
