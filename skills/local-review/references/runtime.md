@@ -19,21 +19,41 @@ Spend capability where judgment is hard, and save it where the task is narrow.
 - `low`: deep → standard, and standard → fast for maintainability and style finders. Use for small diffs.
 - `high`: every worker is deep with high effort. Use before risky merges.
 
-If the user names models (e.g. `--models deep=X,standard=Y,fast=Z`), those win.
-
 ### Mapping tiers to your tool
 
-- **Claude Code** (Agent/Task tool): pass `model` per spawn (deep = `opus`,
-  standard = `sonnet`, fast = `haiku`) and `effort` (`low`/`medium`/`high`).
-  This skill asks for per-role effort explicitly, which is what permits setting
-  it. Use a general-purpose agent type, because workers must write their JSON
-  file. Read-only agent types can't; see "File access" below.
-- **Other tools**: use whatever per-agent model and reasoning-effort controls the
+Tiers are deliberately abstract, because model names change every few months.
+Below are **examples as of December 2026**. Check the tool's own model list (e.g.
+`/model`) before you rely on a name, and map by capability: *deep* = the
+strongest reasoning model available, *standard* = the mid-tier workhorse,
+*fast* = the small, cheap one.
+
+| Tool | deep | standard | fast | How to set it per worker |
+|---|---|---|---|---|
+| **Claude Code** | `opus` (Claude Opus 5.5) | `sonnet` (Claude Sonnet 5.5) | `haiku` (Claude Haiku 5.5) | Agent/Task tool: `model: "opus"`, `effort: "high"` (levels `low`/`medium`/`high`/`xhigh`/`max`) |
+| **Codex** (CLI/IDE) | `gpt-5.5`, reasoning `high` or `xhigh` | `gpt-5.5` or `gpt-5.4`, reasoning `medium` | `gpt-5.4-mini` / `gpt-5-codex-mini`, reasoning `low` | `model` plus `model_reasoning_effort` in `~/.codex/config.toml` or a profile, or `codex -m <model> -c model_reasoning_effort=high` |
+| **Antigravity** (agy) | Gemini 4 Neon or Carbon, or Claude Opus 5.5, thinking High | Gemini 4 Hydrogen or Gemini 3.1 Pro, or Claude Sonnet 5.5, thinking Medium | Gemini 3.8 Flash, thinking Low | Model selector plus Low/Medium/High thinking; subagent tiers `pro` / `flash` / `inherit` |
+
+Notes:
+- **Claude Code**: this skill asks for per-role effort explicitly, which is what
+  permits setting `effort`. Avoid `max` and `xhigh` for workers unless the user asked
+  for `--budget high`; `high` is enough for deep roles. Use a general-purpose agent
+  type, because workers must write their JSON file; read-only agent types can't
+  (see "File access" below).
+- **Codex**: if your Codex build can't spawn subagents, use the sequential or
+  in-context mode below. Don't start `codex exec` processes as workers (see
+  "What counts as a worker").
+- **Antigravity**: where per-subagent choice is limited to `pro`/`flash`/`inherit`, map
+  deep → `pro`, standard → `inherit` (or `pro` when the session model is Flash),
+  fast → `flash`. Claude models in Antigravity may need an admin to enable
+  them and use a separate quota. If one is refused, use the Gemini equivalent.
+- **Any other tool**: use whatever per-agent model and reasoning-effort controls the
   spawn mechanism offers. If models can't be set per worker, everything inherits
   the session model. Keep the role briefs anyway, and add one line to the report
   saying tiers weren't applied.
 - Don't upgrade past what the user's plan or organization allows. If a tier is
-  refused, fall back one tier and note it in the report.
+  refused or a name doesn't exist, fall back to the nearest tier you have, and note
+  it in the report.
+- If the user names models (`--models deep=X,standard=Y,fast=Z`), those win over this table.
 
 ## Adapting to the tool
 
