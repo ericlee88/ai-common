@@ -19,19 +19,34 @@ Spend capability where judgment is hard, and save it where the task is narrow.
 - `low`: deep → standard, and standard → fast for maintainability and style finders. Use for small diffs.
 - `high`: every worker is deep with high effort. Use before risky merges.
 
-### Mapping tiers to your tool
+### Mapping tiers to models (by provider)
 
 Tiers are deliberately abstract, because model names change every few months.
 Below are **examples as of December 2026**. Check the tool's own model list (e.g.
-`/model`) before you rely on a name, and map by capability: *deep* = the
+`/model`) before relying on a name, and map by capability: *deep* = the
 strongest reasoning model available, *standard* = the mid-tier workhorse,
 *fast* = the small, cheap one.
 
-| Tool | deep | standard | fast | How to set it per worker |
-|---|---|---|---|---|
-| **Claude Code** | `opus` (Claude Opus 5.5) | `sonnet` (Claude Sonnet 5.5) | `haiku` (Claude Haiku 5.5) | Agent/Task tool: `model: "opus"`, `effort: "high"` (levels `low`/`medium`/`high`/`xhigh`/`max`) |
-| **Codex** (CLI/IDE) | `gpt-5.5`, reasoning `high` or `xhigh` | `gpt-5.5` or `gpt-5.4`, reasoning `medium` | `gpt-5.4-mini` / `gpt-5-codex-mini`, reasoning `low` | `model` plus `model_reasoning_effort` in `~/.codex/config.toml` or a profile, or `codex -m <model> -c model_reasoning_effort=high` |
-| **Antigravity** (agy) | Gemini 4 Neon or Carbon, or Claude Opus 5.5, thinking High | Gemini 4 Hydrogen or Gemini 3.1 Pro, or Claude Sonnet 5.5, thinking Medium | Gemini 3.8 Flash, thinking Low | Model selector plus Low/Medium/High thinking; subagent tiers `pro` / `flash` / `inherit` |
+| Provider | deep | standard | fast |
+|---|---|---|---|
+| **Anthropic** (Claude) | Opus (`opus`, Claude Opus 5.5) | Sonnet (`sonnet`, Claude Sonnet 5.5) | Haiku (`haiku`, Claude Haiku 5.5) |
+| **OpenAI** (GPT) | Sol (e.g. `gpt-6.2-sol`) | Terra (e.g. `gpt-6.2-terra`) | Luna (e.g. `gpt-6.2-luna`) |
+| **Google** (Gemini) | Neon (Gemini 4 Neon) | Hydrogen (Gemini 4 Hydrogen) | Flash (e.g. Gemini 3.8 Flash) |
+
+Use the provider your tool runs. Some tools offer more than one provider (for
+example, Antigravity also offers Claude models); then pick per tier from
+whichever the user's session already uses, rather than mixing providers.
+
+### Setting model and effort per worker (by tool)
+
+| Tool | How |
+|---|---|
+| **Claude Code** | Agent/Task tool: `model: "opus"`, `effort: "high"` (levels `low`/`medium`/`high`/`xhigh`/`max`) |
+| **Codex** (CLI/IDE) | Model picker or `codex --model gpt-6.2-sol`; effort via `model_reasoning_effort` (`low`/`medium`/`high`/`xhigh`) in `~/.codex/config.toml` or a profile |
+| **Antigravity** (agy) | Model selector plus Low/Medium/High thinking; subagent tiers `pro` / `flash` / `inherit` |
+| **Gemini CLI** | `--model` / `/model` with the Google names above |
+
+Effort per tier: deep → high, standard → medium, fast → low (see the role table).
 
 Notes:
 - **Claude Code**: this skill asks for per-role effort explicitly, which is what
@@ -43,7 +58,7 @@ Notes:
   in-context mode below. Don't start `codex exec` processes as workers (see
   "What counts as a worker").
 - **Antigravity**: where per-subagent choice is limited to `pro`/`flash`/`inherit`, map
-  deep → `pro`, standard → `inherit` (or `pro` when the session model is Flash),
+  deep → `pro` (Neon), standard → `inherit` when the session runs Hydrogen (else `pro`),
   fast → `flash`. Claude models in Antigravity may need an admin to enable
   them and use a separate quota. If one is refused, use the Gemini equivalent.
 - **Any other tool**: use whatever per-agent model and reasoning-effort controls the
