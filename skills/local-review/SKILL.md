@@ -56,10 +56,10 @@ the tool, e.g. `~/.claude/skills/local-review` or `~/.agents/skills/local-review
 
 1. Resolve the diff. Default: `base=$(git merge-base HEAD origin/<default>)`
    (or the local default branch), then the diff against `base`, plus untracked files.
-2. Make a work dir (WORKDIR) **inside the git directory**:
-   `$(git rev-parse --git-common-dir)/local-review/<shortsha>-<timestamp>/`. It's writable
-   whenever the repo is, and never shows up in the diff or `git status`. If you can't create it
-   there, use `${TMPDIR:-/tmp}/local-review/...`. Write into it:
+2. Make a work dir (WORKDIR) **outside the working tree**:
+   `${TMPDIR:-/tmp}/local-review/<repo>-<shortsha>-<timestamp>/`. Don't use `.git/`: some
+   tools block subagents from writing there. If the temp dir isn't writable, see
+   `runtime.md` → "Never downgrade because of file access". Write into it:
    - `diff.patch`: the exact diff under review, so every worker reviews the same bytes,
      even in tools where workers can't run git;
    - `context.md`: the target, base SHA, repo root, and paths to house rules
@@ -72,8 +72,11 @@ the tool, e.g. `~/.claude/skills/local-review` or `~/.agents/skills/local-review
 ## Step 1: Pick the panel
 
 Read `references/angles.md`. These are always on the panel:
-**correctness-reliability**, **bug-hunter**, **maintainability**, **style**. Add
-the ones the diff calls for:
+**correctness-reliability**, **bug-hunter**, and **quality**. Quality is one finder that
+covers the maintainability, style and tests sections together. For diffs over ~800
+changed lines, split quality into separate **maintainability**, **style** and **tests**
+finders. Quality-type findings are cheap to produce and easy to over-produce, so one
+finder at the standard tier keeps them proportionate. Add the angles the diff calls for:
 
 | Angle | Add when the diff touches |
 |---|---|
@@ -81,7 +84,6 @@ the ones the diff calls for:
 | security | input parsing, auth, secrets, shell/SQL/HTML construction, deserialization, file paths, network |
 | performance | loops over data, I/O in loops, queries, caching, hot paths |
 | api-compat | public functions, CLI flags, config, schemas, wire formats, migrations |
-| tests | any behaviour change (skip only for docs-only diffs) |
 
 Run `L init WORKDIR --base SHA --target "<desc>" --panel a,b,... --min-severity <s>`,
 and tell the user the panel in one line, including what you skipped and why.

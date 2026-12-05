@@ -70,7 +70,7 @@ angle exists to find what the checklists miss.
 - Defaults that changed silently; removed or renamed things with no deprecation path.
 - Docs, changelog and examples that no longer match the behaviour.
 
-## tests
+## tests  (part of **quality** for diffs under ~800 lines)
 *Would the tests catch a regression of this change?*
 - New behaviour without a test; tests that assert nothing meaningful or mock
   the very thing under test.
@@ -78,7 +78,7 @@ angle exists to find what the checklists miss.
 - Flakiness: sleeps, real time/network, order dependence, shared temp paths.
 - Suggest the specific test to add, as a name plus what it asserts.
 
-## maintainability (prose + structure)
+## maintainability (prose + structure)  (part of **quality**)
 *Will the next engineer understand this and change it safely?*
 - Names that lie or mislead; comments and docstrings that are wrong or now
   stale; missing "why" on non-obvious code.
@@ -88,7 +88,7 @@ angle exists to find what the checklists miss.
   dead code, hidden coupling, magic numbers.
 - Severity is about future cost. Don't let a nit inflate to medium unless there's a concrete trap.
 
-## style (best practice)
+## style (best practice)  (part of **quality**)
 *Does it follow the guides we maintain?*
 - Load the style guides you were given (shared ones from ai-common, then the
   repo's own, which win on conflict) plus the repo instructions.

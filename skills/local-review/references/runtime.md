@@ -8,8 +8,8 @@ Spend capability where judgment is hard, and save it where the task is narrow.
 |---|---|---|---|
 | Planner | the session's model | as configured | It arbitrates; you're already running it |
 | Finder: correctness-reliability, bug-hunter, concurrency, security | **deep** | high | Open-ended search; the bugs that matter are subtle |
-| Finder: performance, api-compat, tests | standard | medium | A well-defined checklist plus reasoning |
-| Finder: maintainability, style | standard | low–medium | Reading against guides; little deep reasoning |
+| Finder: performance, api-compat | standard | medium | A well-defined checklist plus reasoning |
+| Finder: quality (or maintainability, style, tests when split) | standard | medium | Reading against guides and tests; little deep reasoning |
 | Refuter | standard | medium | Checking a specific cited claim is narrower than finding one |
 | Refuter of a concurrency or security finding, or of anything ≥ high | **deep** | high | A wrong refutation of a serious bug costs the most |
 | Low-severity batch judge | fast | low | Nits and low items; cheap to be wrong |
@@ -106,9 +106,9 @@ since the main protection, separate contexts, is gone.
 
 **Paths.** Resolve `SKILL_DIR` from where this skill was loaded. Never assume
 `~/.claude/...`, because the same skill may be loaded from `~/.agents/skills`,
-`~/.gemini/...` or elsewhere. WORKDIR goes under the git directory
-(`.git/local-review/...`), falling back to `${TMPDIR:-/tmp}` (or `%TEMP%` on Windows). Never
-put it in the working tree.
+`~/.gemini/...` or elsewhere. WORKDIR goes in `${TMPDIR:-/tmp}` (or `%TEMP%` on
+Windows). Never put it in the working tree, and avoid `.git/`, because Claude Code blocks
+subagents from writing under it.
 
 **Never downgrade because of file access.** If the shell can't write, write files with
 your file-writing tool instead. If you can't write files at all, keep the pipeline

@@ -30,7 +30,13 @@ Keep `scenario` to at most 2 sentences and `evidence` to `file:line` references
 with a short gloss. Never paste code; judges open the files themselves.
 Severity: critical (data loss, breach, crash in a common path) · high (wrong
 result or outage in a realistic case) · medium (edge-case bug or real
-maintenance trap) · low · nit.
+maintenance trap) · low · nit. Severity rates the **impact on users of the code**, not
+the importance to your angle:
+- a missing test, a style problem or a maintainability problem is at most **medium**,
+  unless it hides a concrete bug (then report the bug, rated by its impact);
+- a change that breaks existing callers or behaviour (pickling, copying, an import, a
+  CLI flag, a serialized format) is rated by who breaks, usually **high**, even when
+  you found it from a compatibility or tests angle.
 
 **Refuter** → `r<N>-refute-<judge>[-k].json`, one entry per finding in its packet:
 
@@ -68,9 +74,12 @@ Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 > surrounding code, callers and tests as needed; bugs often sit just outside the diff.
 > {Round ≥ 2: Known findings, which you shouldn't re-report: {output of `ledger.py summary`}. Focus: {focus}.}
 >
-> Report every plausible issue from your angle, each with a concrete failure
+> Report the plausible issues from your angle, each with a concrete failure
 > scenario and `file:line` evidence. Reviewers from other angles will try to
-> refute your findings, so favour recall over caution. Stay in your lane:
+> refute your findings, so favour recall over caution on *bugs*. Report **at most
+> 10 findings**, most severe first. If there are more, add `"more": "<one line: how
+> many, what kind>"` to the file instead of listing them. A flood of minor items
+> buries the important ones and multiplies the refutation cost. Stay in your lane:
 > issues outside your angle belong to other finders. Don't modify the repo.
 > Write `{"checked": [...], "findings": [...]}` to `{WORKDIR}/r{N}-find-{angle}.json` in the finder format
 > (`{SKILL_DIR}/references/protocol.md`), then reply with one line: the count, and

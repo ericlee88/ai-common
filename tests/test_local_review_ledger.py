@@ -139,7 +139,7 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("2 new findings", self.run_cmd("ingest", "--round", "1", "--phase", "find"))
 
     def test_merge_command_and_report_sections(self):
-        self.write("r1-find-concurrency.json", {"checked": ["locks in store.py", "pool usage"],
+        self.write("r1-find-concurrency.json", {"checked": ["locks in store.py", "pool usage"], "more": "4 nits",
                                                 "findings": [self.f("race A", line=10)]})
         self.write("r1-find-tests.json", [self.f("missing tests for reserve", file="z.py", line=1)])
         self.write("r1-find-bug-hunter.json", [self.f("lost update on total", file="a.py", line=60)])
@@ -157,6 +157,7 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("amended by owner", r)
         self.assertIn(f"Merged duplicates: {lost} -> {race}", r)
         self.assertIn("r1-concurrency checked: locks in store.py; pool usage", r)
+        self.assertIn("r1-concurrency not listed: 4 nits", r)
         self.assertNotIn(f"- {lost}: judged by", r)
 
     def test_report_lists_each_rounds_finders(self):

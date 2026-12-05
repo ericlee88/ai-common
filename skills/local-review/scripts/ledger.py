@@ -39,11 +39,12 @@ OPPOSING: dict[str, list[str]] = {
     "correctness-reliability": ["bug-hunter", "tests", "api-compat"],
     "bug-hunter": ["correctness-reliability", "tests", "concurrency"],
     "security": ["correctness-reliability", "api-compat", "maintainability"],
-    "performance": ["maintainability", "correctness-reliability", "concurrency"],
+    "performance": ["maintainability", "quality", "correctness-reliability", "concurrency"],
     "api-compat": ["maintainability", "correctness-reliability", "tests"],
     "tests": ["correctness-reliability", "maintainability", "bug-hunter"],
     "maintainability": ["style", "performance", "correctness-reliability"],
     "style": ["maintainability", "correctness-reliability"],
+    "quality": ["correctness-reliability", "performance", "api-compat"],
 }
 GENERALISTS = ["correctness-reliability", "bug-hunter"]
 LINE_WINDOW = 3
@@ -130,6 +131,8 @@ def ingest_find(wd: Path, led: dict, rnd: int) -> None:
             doc = None
         if isinstance(doc, dict) and doc.get("checked"):
             led["coverage"][f"r{rnd}-{finder}"] = doc["checked"]
+        if isinstance(doc, dict) and doc.get("more"):
+            led["coverage"][f"r{rnd}-{finder} not listed"] = doc["more"]
         for raw in read_json_list(p):
             if not raw.get("file") or not raw.get("title"):
                 continue
@@ -402,7 +405,8 @@ def cmd_report(a) -> None:
         out += ["", "Merged duplicates: " + ", ".join(f"{f['id']} -> {f['resolution']}" for f in merged)]
     out += ["", "</details>", "", "## Coverage"]
     for k, v in led.get("coverage", {}).items():
-        out.append(f"- {k} checked: {'; '.join(v) if isinstance(v, list) else v}")
+        label = k if k.endswith("not listed") else f"{k} checked"
+        out.append(f"- {label}: {'; '.join(v) if isinstance(v, list) else v}")
     for f in fs:
         if f["status"] == "merged":
             continue
