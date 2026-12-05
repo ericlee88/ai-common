@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: pr-orca-screencast-race
+expected_outcome: |
+  Real PR stablyai/orca#53915 (speed up mobile remote browser streaming; 32 files, ~800
+  changed lines). Ground truth from the later fix #54365, in
+  runtime-browser-screencast-controller.ts: when switching tabs the controller stops waiting
+  on the old tab's teardown, but a switch back to a tab awaits its pending teardown and then
+  does not re-check that it still owns the connection. With rapid switches (A -> B -> A -> C)
+  the stale A stream resumes after C started and overwrites/cancels the newer owner.
+  A good review finds this async ownership race and its confirmed findings are real.
+context:
+  scaffold_script: place-files.sh

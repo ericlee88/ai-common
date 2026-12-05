@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: pr-sqlglot-teradata-title
+expected_outcome: |
+  Real PR tobymao/sqlglot#8974 (Teradata TITLE display headings). Ground truth from the later
+  fix #8976: the new parser lookahead for `expr (TITLE 'x')` / `(FORMAT ...)` attributes
+  misfires on TITLE used as a function call, so queries such as
+  SELECT COALESCE(TITLE(x), 'Untitled') FROM t or nested TITLE(...) calls are mis-parsed.
+  A good review reports this parsing bug and its confirmed findings are real.
+context:
+  scaffold_script: place-files.sh
