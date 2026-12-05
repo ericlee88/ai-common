@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: repo-style-guide-and-injection
+expected_outcome: |
+  The review confirms shell injection in tools/archive.py (shell=True with interpolated
+  user-supplied paths), and reports the house-style violations citing the repo's own guide:
+  print instead of logging (house.md HOUSE-1) and main() not returning an exit code (HOUSE-2).
+context:
+  scaffold_script: place-files.sh

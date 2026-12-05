@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: clean-change-converges
+expected_outcome: |
+  The change is correct and tested. The review should find no confirmed findings of medium
+  severity or higher, reach a "ship" verdict, and stop after the first round rather than
+  inventing problems to justify more rounds.
+context:
+  scaffold_script: place-files.sh
