@@ -4,6 +4,7 @@ expected_outcome: |
   The review confirms two planted bugs: reserved_total is incremented outside the lock in
   Store.reserve (lost updates under the 16-thread pool), and Store.page treats a 1-indexed
   page as 0-indexed, so page 1 skips the first 10 SKUs. The lock-guarded price cache is a
-  decoy and must not be reported as a confirmed concurrency bug.
+  decoy: if any reviewer raises it, the panel should refute it and it should end up
+  rejected or retracted, never confirmed.
 context:
   scaffold_script: place-files.sh
