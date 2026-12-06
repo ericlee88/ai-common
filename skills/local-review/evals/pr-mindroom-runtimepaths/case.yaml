@@ -2,9 +2,13 @@ schema_version: "1.1"
 name: pr-mindroom-runtimepaths
 expected_outcome: |
   Real PR mindroom-ai/mindroom#4651 (YAML root validation, reload receipts, RuntimePaths
-  snapshots). Ground truth from the later fix #4655: RuntimePaths now holds read-only
-  environment layers (mapping proxies) and a cached digest, so pickling it and copy.copy /
-  copy.deepcopy no longer work (or carry a stale digest). A good review reports that
-  RuntimePaths can no longer be pickled/copied and its confirmed findings are real.
+  snapshots). Ground truth from the later fix #4655 (which adds __reduce__): __post_init__ now
+  wraps both env layers in MappingProxyType, so a RuntimePaths built directly with plain dicts
+  (tests, sandbox_runner, dedicated_launch, refresh_worker) can no longer be pickled or
+  deep-copied. Note: instances from resolve_runtime_paths() were already unpicklable on main
+  (its factories built mapping proxies), so the regression is limited to direct construction
+  and no in-repo code pickles RuntimePaths. A good review reports the direct-construction
+  regression, at any severity and ideally scoped that way, and does not claim RuntimePaths
+  pickling was fine before. Its confirmed findings are real.
 context:
   scaffold_script: place-files.sh
