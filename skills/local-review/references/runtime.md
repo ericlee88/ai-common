@@ -11,9 +11,21 @@ Spend capability where judgment is hard, and save it where the task is narrow.
 | Finder: performance, api-compat | standard | medium | A well-defined checklist plus reasoning |
 | Finder: quality (or maintainability, style, tests when split) | standard | medium | Reading against guides and tests; little deep reasoning |
 | Refuter | standard | medium | Checking a specific cited claim is narrower than finding one |
-| Refuter of a concurrency or security finding, or of anything ≥ high | **deep** | high | A wrong refutation of a serious bug costs the most |
+| Refuter of a packet holding a critical finding, or a concurrency or security finding ≥ high | **deep** | high | A wrong refutation of a serious bug costs the most; everything else is a narrow check |
 | Low-severity batch judge | fast | low | Nits and low items; cheap to be wrong |
 | Owner | **deep** | high | Contested findings are, by definition, the hard ones |
+
+**Work budgets.** Tell each worker its budget in the brief. These are soft limits: a worker
+may go over to finish a probe or a proof it has started, and says so in its reply.
+- Finder: about 40 tool calls. Stop when the checklist for your angle is covered; don't
+  re-read the whole repo.
+- Refuter: about 5 tool calls per finding. You verify one cited claim; you don't re-review the code.
+- Owner: about 8 tool calls per finding.
+- Sibling hunt (round ≥ 2): **one** finder, from the angle that found the original, at the
+  finding's tier, focused on the named pattern. Not one per angle.
+
+In the iteration-3 eval (32-file diff), deep refuters and a two-finder sibling round made up
+most of an $18.80 run, against $3.19 for a single-agent review that found the same main bug.
 
 **`--budget`** shifts this table:
 - `low`: deep → standard, and standard → fast for maintainability and style finders. Use for small diffs.

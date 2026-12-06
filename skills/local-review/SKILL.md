@@ -169,7 +169,8 @@ Then run `L ingest WORKDIR --round N --phase owner`.
 ## Step 6: Incremental rounds
 
 Set the panel for the round with `L panel WORKDIR --set ...`, listing only the
-finders that are needed plus every angle that should judge. Finders get:
+finders that are needed plus every angle that should judge. A sibling hunt is **one**
+finder (the angle that found the original), not one per angle (`runtime.md` → "Work budgets"). Finders get:
 - the output of `L summary WORKDIR` (one line per finding), so they don't re-report known items;
 - a concrete **focus**: the siblings to hunt, the dispute to settle, the files not yet covered.
 

@@ -98,7 +98,7 @@ Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 > Report the plausible issues from your angle, each with a concrete failure
 > scenario and `file:line` evidence. Where a quick probe can show the behaviour, run it
 > (`protocol.md` → "Probes"; scratch files go in `{WORKDIR}/probes/`). Reviewers from other angles will try to
-> refute your findings, so favour recall over caution on *bugs*. Report **at most
+> refute your findings, so favour recall over caution on *bugs*. Budget: about 40 tool calls. Report **at most
 > 10 findings**, most severe first. If there are more, add `"more": "<one line: how
 > many, what kind>"` to the file instead of listing them. A flood of minor items
 > buries the important ones and multiplies the refutation cost. Stay in your lane:
@@ -124,7 +124,7 @@ Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 > your angle (for example a plain logic bug), refute or endorse it with a citation.
 > Be honest in both directions. A wrong refutation hides a real bug, and a wrong
 > endorsement wastes the user's time. A stance with no `file:line` or guide
-> citation counts as abstain. Don't modify the repo. Write
+> citation counts as abstain. Budget: about 5 tool calls per finding. Don't modify the repo. Write
 > `{WORKDIR}/r{N}-refute-{judge}.json` in the refuter format and reply with one
 > line of counts per stance.
 
@@ -140,7 +140,8 @@ Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 > refutation is wrong; say exactly why, citing `file:line`), `amend` (partly
 > right; change severity, scope or fix), `retract` (the refutation holds), or
 > `unsure` (it depends on intent or information not in the code; say what
-> would decide it). Retracting is a good outcome when the critics are right.
+> would decide it). Retracting is a good outcome when the critics are right. Budget: about 8
+> tool calls per finding.
 > Don't modify the repo. Write `{WORKDIR}/r{N}-owner-{angle}.json` and reply
 > with one line of counts per decision.
 
