@@ -379,15 +379,22 @@ def cmd_report(a) -> None:
     out = [f"# Local review: {led['target']} (base {led['base'][:10]})", "",
            f"**Verdict:** {verdict} · {len(conf)} confirmed ({counts or 'none'}) · {len(disp)} disputed · {len(rej)} rejected/retracted",
            f"**Rounds:** {rounds} · Finders: {panels or ', '.join(led['panel'])}", "", "## Confirmed"]
-    for f in conf:
+    major = [f for f in conf if SEV[f["severity"]] >= SEV["medium"]]
+    minor = [f for f in conf if SEV[f["severity"]] < SEV["medium"]]
+    for f in major:
         endorsed = sorted({x["by"] for x in f["xref"] if x["stance"] == "endorse"})
         out += [f"### [{f['severity']}] {f['title']} (`{f['file']}:{f.get('line', '?')}`)",
                 f"*Found by:* {', '.join(f['angles'])}" + (f"; *endorsed by:* {', '.join(endorsed)}" if endorsed else "")
                 + ({"uphold": "; *upheld by owner over refutation*", "amend": "; *amended by owner after refutation*"}
                    .get((f.get("owner") or {}).get("decision"), "")),
                 "", f["scenario"], "", f"**Evidence:** {f['evidence']}", f"**Fix:** {f['suggested_fix']}", ""]
-    if not conf:
-        out += ["None.", ""]
+    if not major:
+        out += ["None at medium or above.", ""]
+    if minor:  # one line each: lows and nits are worth listing, not worth a page
+        out += ["## Minor (low / nit)", ""]
+        out += [f"- [{f['severity']}] {f['title']} (`{f['file']}:{f.get('line', '?')}`). *Fix:* {f['suggested_fix']}"
+                for f in minor]
+        out.append("")
     out += ["## Trade-offs"]
     live = {f["id"] for f in fs if f["status"] not in ("rejected", "merged")}
     out += [f"- **{t['finding']}** vs {t.get('with') or t['by']}: {t['note']} **Recommendation:** _planner to fill_"

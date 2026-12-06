@@ -181,7 +181,7 @@ re-argued unless new evidence appears.
 
 Run `L report WORKDIR --out <where the user asked, else WORKDIR/report.md>`. It
 drafts the verdict, the confirmed findings (with who found, endorsed or upheld
-them), disputed findings, rejected and retracted findings with reasons, and
+them; low and nit findings as one line each, so they don't bury the important ones), disputed findings, rejected and retracted findings with reasons, and
 coverage (who judged each finding).
 Fill in the trade-off recommendations, tighten the wording, and add a
 coverage note for anything not reviewed. Show the user the report.

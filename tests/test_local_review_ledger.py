@@ -160,6 +160,18 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("r1-concurrency not listed: 4 nits", r)
         self.assertNotIn(f"- {lost}: judged by", r)
 
+    def test_report_lists_minor_findings_one_line_each(self):
+        self.write("r1-find-performance.json", [self.f("N+1 query", severity="high"),
+                                                self.f("slow loop", file="d.py", severity="low")])
+        self.run_cmd("ingest", "--round", "1", "--phase", "find")
+        self.run_cmd("resolve", "F1", "--status", "confirmed", "--note", "ok")
+        self.run_cmd("resolve", "F2", "--status", "confirmed", "--note", "ok")
+        self.run_cmd("report")
+        r = (self.wd / "report.md").read_text()
+        self.assertIn("### [high] N+1 query", r)
+        self.assertNotIn("### [low]", r)
+        self.assertIn("## Minor (low / nit)\n\n- [low] slow loop (`d.py:10`). *Fix:* fix", r)
+
     def test_report_lists_each_rounds_finders(self):
         self.seed()
         self.run_cmd("panel", "--set", "bug-hunter,correctness-reliability")
