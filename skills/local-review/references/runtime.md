@@ -93,6 +93,12 @@ need git. If a worker can't write files, have it return the JSON as its final
 message, then save it verbatim to the expected filename (e.g. with a shell
 heredoc) without analysing it. The script does the reading.
 
+**Probes need a shell.** Workers that can run commands may probe (`protocol.md` →
+"Probes"). Where workers have no shell, they argue from reading and mark claims about
+runtime behaviour as unprobed; the planner can then run the deciding probe itself while
+arbitrating. A sandbox that blocks writes to WORKDIR doesn't block probing: run the snippet
+inline (`python3 -c ...`, `node -e ...`) and cite its output.
+
 **No Python 3.11+.** Do the ledger steps by hand, following the same rules
 (`references/protocol.md` → "Verdict rules" and "Routing"). Keep the ledger as a
 JSON or Markdown file in WORKDIR anyway, so the bookkeeping stays out of your head.

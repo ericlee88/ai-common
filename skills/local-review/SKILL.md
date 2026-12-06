@@ -62,7 +62,12 @@ the tool, e.g. `~/.claude/skills/local-review` or `~/.agents/skills/local-review
    `runtime.md` → "Never downgrade because of file access". Write into it:
    - `diff.patch`: the exact diff under review, so every worker reviews the same bytes,
      even in tools where workers can't run git;
-   - `context.md`: the target, base SHA, repo root, and paths to house rules
+   - `base/`: a pristine copy of the base commit for probes (`references/protocol.md` →
+     "Probes"): `mkdir WORKDIR/base && git archive <base> | tar -x -C WORKDIR/base`. It
+     doesn't touch the repo or `.git`. Skip it for a repo over ~1 GB and say so in `context.md`;
+     workers then compare with `git show <base>:<path>` instead;
+   - `context.md`: the target, base SHA, repo root, the base copy's path, the command that runs
+     the repo's code or tests (e.g. `.venv/bin/python`, `npm test --`), and paths to house rules
      (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`) and style guides, both
      `SKILL_DIR/references/style/*.md` for the languages in the diff and the repo's
      own `.agents/review/style/*.md` or `docs/style*.md` (these win on conflict).
@@ -180,4 +185,4 @@ coverage (who judged each finding).
 Fill in the trade-off recommendations, tighten the wording, and add a
 coverage note for anything not reviewed. Show the user the report.
 
-Don't edit the user's code during the review. Offer to fix the confirmed findings at the end.
+Don't edit the user's code during the review. Probes write only under `WORKDIR/probes/`. Offer to fix the confirmed findings at the end.

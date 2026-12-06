@@ -34,6 +34,8 @@ angle exists to find what the checklists miss.
 - Copy-paste mistakes, swapped arguments, inverted conditions, stale variable
   reuse, shadowing, wrong variable in a loop, mutable default arguments.
 - Look for the mirror image: if `encode` changed, check `decode`; if `create`, check `delete`.
+- When you suspect a behaviour change, probe it: run the input from your scenario on head and
+  on base (`protocol.md` → "Probes").
 
 ## concurrency
 *What happens when two of these run at once, or in a different order?*
@@ -68,6 +70,12 @@ angle exists to find what the checklists miss.
 - Public signatures, CLI flags, config keys, env vars, file formats, wire
   schemas, DB migrations: is the change backward compatible? Is the migration reversible?
 - Defaults that changed silently; removed or renamed things with no deprecation path.
+- Value semantics of changed types: when a class gains wrapped or read-only fields (mapping
+  proxies, locks, handles, generators), cached properties, `__slots__`, a new `__init__`
+  signature or validation in `__post_init__`, **probe** pickle, copy, deepcopy, equality,
+  hashing and serialization on base and head. An empty grep for `pickle` proves little: a
+  type held by many objects gets copied and pickled through its holders, by frameworks,
+  multiprocessing and caches.
 - Docs, changelog and examples that no longer match the behaviour.
 
 ## tests  (part of **quality** for diffs under ~800 lines)

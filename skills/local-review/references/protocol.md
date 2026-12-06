@@ -59,6 +59,27 @@ finding ID or the concern the suggested fix collides with.
 `decision` is `uphold` | `amend` | `retract` | `unsure`. `amended` holds the changed
 fields (`severity`, `scenario`, `suggested_fix`, `title`, `line`).
 
+## Probes
+
+Grep shows where code *is called*; it can't show what the code *does*. When a claim about
+behaviour can be settled by running something small, run it instead of arguing from reading.
+Any worker may probe: finders to prove a finding, refuters and owners to settle one, the
+planner to arbitrate.
+
+- **Allowed:** a short snippet or one targeted existing test, finishing in about a minute,
+  offline, without installing anything or modifying the repo. Write scratch files only to
+  `WORKDIR/probes/<role>-<name>.*`. No full test suites, servers or network.
+- **Regressions:** run the same probe against head (the repo) and base (`WORKDIR/base`, by
+  pointing the import path or working directory there). "Fails on head, passes on base" is the
+  strongest evidence a finding can carry.
+- **Evidence:** cite it as `probe WORKDIR/probes/<file>: <one-line result>`, for example
+  `probe .../probes/compat-pickle.py: head TypeError cannot pickle 'mappingproxy'; base ok`. A
+  probe counts as a citation. A probe that couldn't run (missing dependency, no runtime) proves
+  nothing either way; say so and fall back to reading.
+- **Typical probes:** round-trips (pickle, copy, deepcopy, equality, hashing, JSON) of a changed
+  type; the parser or function on the boundary input from the scenario; the exact interleaving
+  forced with events or sleeps; the error message a bad input now produces.
+
 ## Briefs
 
 Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
@@ -75,7 +96,8 @@ Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 > {Round ≥ 2: Known findings, which you shouldn't re-report: {output of `ledger.py summary`}. Focus: {focus}.}
 >
 > Report the plausible issues from your angle, each with a concrete failure
-> scenario and `file:line` evidence. Reviewers from other angles will try to
+> scenario and `file:line` evidence. Where a quick probe can show the behaviour, run it
+> (`protocol.md` → "Probes"; scratch files go in `{WORKDIR}/probes/`). Reviewers from other angles will try to
 > refute your findings, so favour recall over caution on *bugs*. Report **at most
 > 10 findings**, most severe first. If there are more, add `"more": "<one line: how
 > many, what kind>"` to the file instead of listing them. A flood of minor items
@@ -93,7 +115,9 @@ Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 > For each finding take one stance, from your angle's point of view:
 > `refute`: it's wrong or harmless. Cite what shows it: the guard, the lock,
 > the invariant, the caller that never passes that input, the test that covers
-> it, the guide that allows it. `endorse`: it holds; add evidence, and raise the
+> it, the guide that allows it, or a probe (`protocol.md` → "Probes") whose output shows
+> it. "No caller in this repo" refutes only for a private or internal symbol; for a public or
+> widely held type it can lower the severity, but it doesn't refute. `endorse`: it holds; add evidence, and raise the
 > severity if you can show it's worse. `conflict`: its suggested fix would cause
 > a problem from your angle; state the trade-off. `abstain`: you can't verify it either way; don't guess. Your angle is
 > the lens you start from, not a limit: if you can verify a finding outside
@@ -111,7 +135,8 @@ Fill in the `{...}` placeholders. Model and effort per role: `runtime.md`.
 > Reviewers from other angles have refuted some {angle} findings. They're in
 > `{WORKDIR}/r{N}-packet-owner-{angle}.json`, each with its refutations and
 > endorsements. You didn't write these findings; judge them on the evidence.
-> For each one, read the cited code on both sides, then decide: `uphold` (the
+> For each one, read the cited code on both sides, and run a quick probe if the two sides
+> disagree about what the code does (`protocol.md` → "Probes"). Then decide: `uphold` (the
 > refutation is wrong; say exactly why, citing `file:line`), `amend` (partly
 > right; change severity, scope or fix), `retract` (the refutation holds), or
 > `unsure` (it depends on intent or information not in the code; say what
