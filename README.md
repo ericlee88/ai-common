@@ -35,7 +35,7 @@ date automatically. Nothing gets copied into project repos.
 ## Install (laptop / workstation)
 
 ```bash
-git clone https://github.com/ericlee88/ai-common ~/.agents/ai-common
+git clone https://github.com/techleek/ai-common ~/.agents/ai-common
 sh ~/.agents/ai-common/install.sh            # all skills + auto-update
 # or pick some:  sh ~/.agents/ai-common/install.sh -s skill-authoring -s other-skill
 ```
@@ -68,12 +68,12 @@ with `|| true`: if the setup script fails, the session won't start.
 cloud agents and devcontainers).** The skills hold no secrets, so this is the simplest:
 
 ```bash
-{ git clone --quiet --depth 1 https://github.com/ericlee88/ai-common ~/.agents/ai-common \
+{ git clone --quiet --depth 1 https://github.com/techleek/ai-common ~/.agents/ai-common \
   && AI_SKILLS_NO_AUTOUPDATE=1 sh ~/.agents/ai-common/install.sh; } || true
 ```
 
 **Option B: keep it private.** A setup script can't fetch a private repo on its own.
-Use a non-Default environment with `ericlee88/ai-common` in its **Repositories** list,
+Use a non-Default environment with `techleek/ai-common` in its **Repositories** list,
 select it when starting each session, and use:
 
 ```bash

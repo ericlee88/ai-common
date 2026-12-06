@@ -7,7 +7,7 @@
 #               instead of cloning; ~/.agents/ai-common becomes a link to it.
 # Env: AI_COMMON_REPO (clone URL), AI_SKILLS_NO_AUTOUPDATE=1 to skip hook/cron.
 set -eu
-REPO="${AI_COMMON_REPO:-https://github.com/ericlee88/ai-common.git}"
+REPO="${AI_COMMON_REPO:-https://github.com/techleek/ai-common.git}"
 DEST="$HOME/.agents/ai-common"
 SOURCE=""
 if [ "${1:-}" = "--source" ]; then SOURCE=$(cd "$2" && pwd -P); shift 2; fi
